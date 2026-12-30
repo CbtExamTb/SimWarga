@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Warga Pesona Alam Residence</title>
+<title>Warga Kompleks</title>
 <link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
   :root{--bg:#f3f6f4;--card:#fff;--ink:#17261f;--mut:#5c6d64;--line:#d5ded8;--sign:#14593f;--on:#fff;--lamp:#f2b705;--in:#137a47;--out:#b3362b;color-scheme:light}
@@ -54,18 +54,24 @@
   .pw svg{display:block;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
   .pw .coret{display:none}
   .pw [aria-pressed=true] .coret{display:inline}
+  .cek{display:grid;grid-template-columns:repeat(4,1fr)} .cek input{display:inline;width:auto;margin-right:4px}
+  article canvas{margin-top:8px}
+  @media print{.saring,form{display:none!important}}
+  .saring{display:grid;grid-template-columns:1fr 1fr;gap:10px}
   #msg{position:fixed;bottom:12px;left:12px;right:12px;max-width:420px;margin:auto;background:var(--ink);color:var(--bg);padding:12px;border-radius:8px}
 </style>
 </head>
 <body>
 <div class="wrap">
-  <header><h1 id="app">Warga Pesona Alam Residence</h1><div>Informasi bersama untuk semua warga</div></header>
+  <header><h1 id="app">Warga Kompleks</h1><div>Informasi bersama untuk semua warga</div></header>
   <nav id="nav"></nav>
   <main id="main">Memuat data…</main>
   <div class="aksi"><button class="alt" id="adm">Masuk pengurus</button></div>
 </div>
 <div id="load" hidden><i></i>Memproses…</div>
 <div id="msg" role="status" hidden></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script>
 // GANTI dengan URL Web App Apps Script Anda (berakhiran /exec)
 const API = 'https://script.google.com/macros/s/AKfycbytTD1GCdyl8rT-zuheBsO_tcIFz5FzQg9Y5iteFIKBXC2jQHw4CjPEx7Brkjfl7C_8/exec';
@@ -100,14 +106,138 @@ async function call(fn, ...args){
 }
 const hapusBtn = id => `<button class="alt" data-del="${esc(id)}">Hapus</button>`;
 
-function tabelKas(){
-  let saldo = 0;
-  const baris = [...S.data.Keuangan].sort((a,b)=>a.Tanggal.localeCompare(b.Tanggal)).map(r => {
-    const masuk = r.Jenis==='Masuk'; saldo += (masuk?1:-1)*r.Jumlah;
-    return `<tr><td>${tgl(r.Tanggal)}</td><td>${esc(r.Keterangan)}</td><td class="n Masuk">${masuk?rp(r.Jumlah):''}</td><td class="n Keluar">${masuk?'':rp(r.Jumlah)}</td><td class="n">${rp(saldo)}</td>${token?`<td><div class="aksi"><button class="alt" data-edit="${esc(r.ID)}">Ubah</button>${hapusBtn(r.ID)}</div></td>`:''}</tr>`;
-  }).join('');
-  return `<div class="gulir"><table><tr><th>Tanggal</th><th>Keterangan</th><th>Masuk</th><th>Keluar</th><th>Saldo</th>${token?'<th>Aksi</th>':''}</tr>${baris||'<tr><td colspan="6">Belum ada transaksi.</td></tr>'}</table></div>`;
+let tampil = 'iuran', blok = '', bulan = '', tahun = '', urut = 'rumah';
+const BLN = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+const bulanDari = p => String(p.Bulan).split(',').map(b=>b.slice(0,7));
+const namaBulan = b => BLN[+b.slice(5)-1] + ' ' + b.slice(0,4);
+
+// Buku kas = transaksi manual + semua pembayaran iuran
+function semua(){
+  return S.data.Keuangan.concat(S.data.Bayar.map(p => ({ Tanggal:p.Tanggal, Jenis:'Masuk', Jumlah:p.Jumlah, auto:true,
+    Keterangan:`Iuran ${p.Rumah} (${bulanDari(p).map(namaBulan).join(', ')})${p.Status==='Menunggu'?' *':''}` })));
 }
+
+function laporan(){
+  const th = tahun || S.today.slice(0,4);
+  if (tampil==='kas') {
+    let saldo = 0;
+    const per = bulan ? th+'-'+bulan : '';
+    let list = semua().sort((a,b)=>a.Tanggal.localeCompare(b.Tanggal)).map(r => ({...r, saldo: saldo += (r.Jenis==='Masuk'?1:-1)*r.Jumlah}));
+    if (per) list = list.filter(r=>r.Tanggal.startsWith(per));
+    return { judul:'Buku Kas', info: per ? namaBulan(per) : 'Semua transaksi', lebar:[170,520,180,180,180], kepala:['Tanggal','Keterangan','Masuk','Keluar','Saldo'], list,
+      baris: list.map(r=>[r.Tanggal ? tgl(r.Tanggal) : 'Data awal', r.Keterangan, r.Jenis==='Masuk'?rp(r.Jumlah):'', r.Jenis==='Masuk'?'':rp(r.Jumlah), rp(r.saldo)]) };
+  }
+  const bln = bulan ? [bulan] : BLN.map((x,i)=>String(i+1).padStart(2,'0'));
+  let warga = S.data.Warga.filter(w => !blok || w.Grup===blok).map(w => {
+    let jumlah = 0;
+    const sel = bln.map(m => {
+      const bayar = S.data.Bayar.filter(p => p.Rumah===w.Rumah && bulanDari(p).includes(th+'-'+m));
+      bayar.forEach(p => jumlah += p.Jumlah / bulanDari(p).length);
+      if (!bayar.length) return '';
+      const t = bayar.map(p=>p.Tanggal).sort().at(-1);
+      return (t ? t.slice(8)+'/'+t.slice(5,7) : '✓') + (bayar.some(p=>p.Status==='Menunggu') ? '*' : '');
+    });
+    return { w, sel, jumlah };
+  });
+  const cmp = (a,b) => a.localeCompare(b, 'id', {numeric:true});
+  warga.sort((a,b) => urut==='nama' ? cmp(a.w.Nama,b.w.Nama) : urut==='jumlah' ? b.jumlah-a.jumlah : cmp(a.w.Rumah,b.w.Rumah));
+  const total = warga.reduce((a,r)=>a+r.jumlah,0);
+  return { judul:'Rekapitulasi Iuran Bulanan', info:`${blok?'Blok '+blok:'Semua blok'}, ${bulan?namaBulan(th+'-'+bulan):'tahun '+th}, total ${rp(total)}`,
+    lebar:[50,260,80,...bln.map(()=>75),140,150], kepala:['No','Nama','Rumah',...bln.map(m=>BLN[m-1]),'Jumlah','Ket.'],
+    baris: warga.map((r,i)=>[i+1, r.w.Nama, r.w.Rumah, ...r.sel, rp(r.jumlah), r.w.Keterangan]) };
+}
+
+function tabelKas(){
+  const L = laporan();
+  const pilih = (id,label,v,daftar) => `<label>${label}<select id="${id}">${daftar.map(([k,t])=>`<option value="${esc(k)}" ${k===v?'selected':''}>${esc(t)}</option>`).join('')}</select></label>`;
+  const th = +S.today.slice(0,4);
+  const saring = pilih('tampil','Laporan',tampil,[['iuran','Iuran per blok'],['kas','Buku kas']])
+    + pilih('tahun','Tahun',tahun||String(th),[th+1,th,th-1].map(t=>[String(t),t]))
+    + pilih('bulan','Bulan',bulan,[['','Semua bulan'],...BLN.map((b,i)=>[String(i+1).padStart(2,'0'),b])])
+    + (tampil==='iuran' ? pilih('blok','Blok',blok,[['','Semua blok'],...[...new Set(S.data.Warga.map(w=>w.Grup))].map(g=>[g,g])])
+      + pilih('urut','Urutkan',urut,[['rumah','Nomor rumah'],['nama','Nama'],['jumlah','Jumlah terbesar']]) : '');
+  const aksi = tampil==='kas' && token;
+  const baris = L.baris.map((b,i) => {
+    const r = aksi && L.list[i];
+    return `<tr>${b.map(c=>`<td>${esc(c)}</td>`).join('')}${aksi ? `<td>${r.auto?'':`<div class="aksi"><button class="alt" data-edit="${esc(r.ID)}">Ubah</button>${hapusBtn(r.ID)}</div>`}</td>` : ''}</tr>`;
+  }).join('');
+  return `<div class="saring">${saring}</div><h3>${L.judul}</h3><p>${esc(L.info)}\nAngka di kolom bulan = tanggal bayar. Tanda * = belum dicek pengurus.</p>
+  <div class="gulir"><table><tr>${L.kepala.map(k=>`<th>${k}</th>`).join('')}${aksi?'<th>Aksi</th>':''}</tr>${baris}</table></div>
+  <div class="aksi" style="margin-bottom:12px">${['png','jpeg','pdf'].map(f=>`<button data-unduh="${f}">Unduh ${f.toUpperCase()}</button>`).join('')}<button data-print>Cetak</button></div>`;
+}
+
+function unduh(format){
+  const L = laporan(), W = L.lebar.reduce((a,b)=>a+b,60), H = Math.round(W*210/297);
+  const per = format==='pdf' ? Math.floor((H-170)/34) : L.baris.length || 1;
+  const hal = [];
+  for (let i=0; i<Math.max(L.baris.length,1); i+=per) {
+    const isi = L.baris.slice(i,i+per), c = document.createElement('canvas'), x = c.getContext('2d');
+    c.width = W; c.height = format==='pdf' ? H : 170+isi.length*34;
+    x.fillStyle = '#fff'; x.fillRect(0,0,W,c.height); x.fillStyle = '#000';
+    x.font = 'bold 28px sans-serif'; x.fillText(L.judul+' '+S.app, 30, 45, W-60);
+    x.font = '20px sans-serif'; x.fillText(L.info+' (* belum dicek)', 30, 80, W-60);
+    [L.kepala, ...isi].forEach((b,n) => {
+      let kiri = 30; const y = 125+n*34;
+      x.font = (n?'':'bold ')+'18px sans-serif';
+      b.forEach((t,k) => { x.fillText(String(t), kiri+4, y, L.lebar[k]-8); kiri += L.lebar[k]; });
+      x.fillRect(30, y+10, W-60, 1);
+    });
+    hal.push(c);
+  }
+  const nama = `laporan-${tampil}-${blok||'semua'}-${tahun||S.today.slice(0,4)}${bulan?'-'+bulan:''}`;
+  if (format==='pdf') {
+    if (!window.jspdf) return note('Pembuat PDF gagal dimuat.');
+    const pdf = new jspdf.jsPDF({ orientation:'landscape', unit:'mm', format:'a4' });
+    hal.forEach((c,i) => { if (i) pdf.addPage(); pdf.addImage(c.toDataURL('image/jpeg',0.92),'JPEG',0,0,297,210); });
+    return pdf.save(nama+'.pdf');
+  }
+  const a = document.createElement('a');
+  a.href = hal[0].toDataURL('image/'+format, 0.92);
+  a.download = nama+(format==='jpeg'?'.jpg':'.png');
+  document.body.appendChild(a); a.click(); a.remove();
+}
+
+function formBayar(){
+  const th = +S.today.slice(0,4);
+  return `<form id="fb"><h3>Upload bukti pembayaran</h3><label>Rumah<select name="Rumah" required><option value="">Pilih rumah</option>${S.data.Warga.map(w=>`<option value="${esc(w.Rumah)}">${esc(w.Rumah+' '+w.Nama)}</option>`).join('')}</select></label>
+  <label>Tahun iuran<select name="th">${[th-1,th,th+1].map(t=>`<option ${t===th?'selected':''}>${t}</option>`).join('')}</select></label>
+  <div class="cek">${BLN.map((b,i)=>`<label><input type="checkbox" name="bln" value="${String(i+1).padStart(2,'0')}">${b}</label>`).join('')}</div>
+  <label>Tanggal bayar<input name="Tanggal" type="date" value="${S.today}" max="${S.today}" required></label><label>Total dibayar (Rp)<input name="Jumlah" type="number" min="1" required></label><label>Bukti (JPG, PNG, PDF, maks. 5 MB)<input name="file" type="file" accept="image/jpeg,image/png,application/pdf" required></label><button>Kirim bukti</button></form>`;
+}
+
+function halamanProker(){
+  const unggah = token ? `<form id="fp"><h3>Upload program kerja</h3><label>Judul<input name="Judul" maxlength="150" required></label><label>File Word (maks. 5 MB)<input name="file" type="file" accept=".doc,.docx" required></label><button>Unggah</button></form>` : '';
+  return unggah + (S.data.Proker.map(p=>`<article><h3>${esc(p.Judul)}</h3><small>${tgl(p.Tanggal)}</small><div class="aksi"><button data-baca="${esc(p.ID)}">Lihat</button><button class="alt" data-pdf="${esc(p.ID)}">Download PDF</button>${token?hapusBtn(p.ID):''}</div><div id="p-${esc(p.ID)}"></div></article>`).join('') || '<article>Belum ada dokumen.</article>');
+}
+
+async function proker(id, unduhSaja){
+  const data = await call('lihatProker', id);
+  if (unduhSaja) {
+    const a = document.createElement('a');
+    a.href = 'data:application/pdf;base64,'+data; a.download = 'program-kerja.pdf';
+    document.body.appendChild(a); a.click(); return a.remove();
+  }
+  if (!window.pdfjsLib) return note('Penampil gagal dimuat. Gunakan Download PDF.');
+  pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  const doc = await pdfjsLib.getDocument({ data: Uint8Array.from(atob(data), c=>c.charCodeAt(0)), isEvalSupported:false }).promise;
+  const wadah = document.getElementById('p-'+id); wadah.innerHTML = '';
+  for (let n=1; n<=doc.numPages; n++) {
+    const page = await doc.getPage(n), vp = page.getViewport({scale:1.5}), c = document.createElement('canvas');
+    c.width = vp.width; c.height = vp.height; c.style.touchAction = 'auto'; wadah.appendChild(c);
+    await page.render({ canvasContext:c.getContext('2d'), viewport:vp }).promise;
+  }
+}
+
+document.addEventListener('change', e => {
+  const v = e.target.value;
+  if (e.target.id==='tampil') { tampil = v; edit = null; }
+  else if (e.target.id==='blok') blok = v;
+  else if (e.target.id==='bulan') bulan = v;
+  else if (e.target.id==='tahun') tahun = v;
+  else if (e.target.id==='urut') urut = v;
+  else return;
+  kilat(); render();
+});
 
 function halamanHadir(){
   const r = S.data.Rapat.find(x=>x.ID===mode.id);
@@ -145,7 +275,7 @@ function card(r){
     Program: () => `<h3>${esc(r.Program)}</h3><p>Penanggung jawab: ${esc(r['Penanggung Jawab'])}\nTarget: ${esc(r.Target)}\nStatus: <b>${esc(r.Status)}</b></p>`,
     Rapat: () => `<h3>${tgl(r.Tanggal)}, pukul ${esc(r.Jam)}</h3><small>${esc(r.Tempat)}</small><p>${esc(r.Agenda)}</p>${r.Notulen?`<p><b>Notulen:</b> ${esc(r.Notulen)}</p>`:''}`,
     Pengurus: () => `<small>${esc(r.Jabatan)}</small><h3>${esc(r.Nama)}</h3><small>${esc(r.Kontak)}</small>`,
-    Pembayaran: () => `<h3>${rp(r.Jumlah)}, ${esc(r.Status)}</h3><p>${esc(r.Keterangan)}</p><small>${esc(r.Nama)} ${esc(r.Blok)}, ${tgl(r.Tanggal)}</small><div class="aksi"><button data-lihat="${esc(r.ID)}">Lihat bukti</button>${r.Status==='Menunggu'?`<button data-verif="${esc(r.ID)}">Verifikasi dan catat ke kas</button>`:''}</div><div id="b-${esc(r.ID)}"></div>`,
+    Pembayaran: () => `<h3>${rp(r.Jumlah)}, ${esc(r.Status)}</h3><p>Rumah ${esc(r.Rumah)}, ${esc(r.Nama)}\nIuran ${bulanDari(r).map(namaBulan).join(', ')}</p><small>${tgl(r.Tanggal)}</small><div class="aksi">${r.File?`<button data-lihat="${esc(r.ID)}">Lihat bukti</button>`:''}${r.Status==='Menunggu'?`<button data-verif="${esc(r.ID)}">Tandai sudah dicek</button>`:''}</div><div id="b-${esc(r.ID)}"></div>`,
     Saran: () => `<p>${esc(r.Saran)}</p><small>${esc(r.Nama)} ${esc(r.Blok)}, ${tgl(r.Tanggal)}</small>`
   }[tab]();
   const extra = tab!=='Rapat' ? '' : `<div class="aksi">${r.Tanggal===S.today?`<button data-isi="${esc(r.ID)}">Isi daftar hadir</button>`:''}${token?`<button class="alt" data-daftar="${esc(r.ID)}">Lihat dan cetak daftar hadir</button>`:''}</div>`;
@@ -170,17 +300,18 @@ function render(){
   $('#main')[tab==='Pengumuman' ? 'after' : 'before']($('#nav'));
   let h = tab==='Pengumuman' ? '<h2>Pengumuman warga</h2>' : '';
   if (tab==='Keuangan') {
-    const sum = j => S.data.Keuangan.filter(r=>r.Jenis===j).reduce((a,r)=>a+Number(r.Jumlah),0);
+    const sum = j => semua().filter(r=>r.Jenis===j).reduce((a,r)=>a+Number(r.Jumlah),0);
     h += `<div class="saldo">Saldo kas saat ini<b>${rp(sum('Masuk')-sum('Keluar'))}</b><span class="Masuk">Masuk ${rp(sum('Masuk'))}</span><br><span class="Keluar">Keluar ${rp(sum('Keluar'))}</span></div>`;
   }
   if (tab==='Pembayaran') {
-    h += `<form id="fb"><h3>Upload bukti pembayaran</h3><label>Nama<input name="Nama" maxlength="60" required></label><label>Blok/No. rumah<input name="Blok" maxlength="20" required></label><label>Untuk pembayaran<input name="Keterangan" maxlength="200" placeholder="Iuran keamanan Januari 2027" required></label><label>Jumlah (Rp)<input name="Jumlah" type="number" min="1" required></label><label>Bukti (JPG, PNG, PDF, maks. 5 MB)<input name="file" type="file" accept="image/jpeg,image/png,application/pdf" required></label><button>Kirim bukti</button></form>`;
+    h += formBayar();
   } else if (tab==='Saran') {
     h += `<form id="fs"><label>Nama (boleh dikosongkan)<input name="Nama" maxlength="60"></label><label>Blok/No. rumah<input name="Blok" maxlength="20"></label><label>Saran<textarea name="Saran" maxlength="1000" required></textarea></label><button>Kirim saran</button></form>`;
-  } else if (token) {
+  } else if (token && tab!=='Program' && !(tab==='Keuangan' && tampil!=='kas')) {
     h += `<form id="fa"><h3>${edit?'Ubah data':'Tambah data'}</h3>${S.schema[tab].map(f=>field(f, edit?edit[f[0]]:'')).join('')}<div class="aksi"><button>Simpan</button>${edit?'<button type="button" class="alt" data-cancel>Batal</button>':''}</div></form>`;
   }
   if (tab==='Keuangan') h += tabelKas();
+  else if (tab==='Program') h += halamanProker();
   else if (!['Saran','Pembayaran'].includes(tab) || token) h += rows().map(card).join('') || '<article>Belum ada data.</article>';
   $('#main').innerHTML = h;
 }
@@ -201,6 +332,9 @@ document.addEventListener('click', async e => {
   else if (d.daftar) { admin = await call('getAdminData', token); mode={id:d.daftar,cetak:true}; render(); }
   else if ('print' in d) setTimeout(()=>window.print(), 400);
   else if ('bersih' in d) { const c=$('canvas'); c.getContext('2d').clearRect(0,0,c.width,c.height); delete c.dataset.isi; }
+  else if (d.unduh) unduh(d.unduh);
+  else if (d.baca) await proker(d.baca);
+  else if (d.pdf) await proker(d.pdf, true);
   else if (d.lihat) {
     const f = await call('lihatBukti', token, d.lihat);
     document.getElementById('b-'+d.lihat).innerHTML = f.mime==='application/pdf' ? `<p><a href="${f.url}" download="bukti.pdf">Unduh PDF</a></p>` : `<img src="${f.url}" alt="Bukti pembayaran">`;
@@ -208,7 +342,7 @@ document.addEventListener('click', async e => {
   else if (d.verif) {
     b.disabled = true;
     const res = await call('verifikasi', token, d.verif);
-    admin.Pembayaran = res.Pembayaran; S.data.Keuangan = res.Keuangan; render(); note('Pembayaran diverifikasi');
+    admin.Pembayaran = res.Pembayaran; S = await call('getPublicData'); render(); note('Pembayaran ditandai sudah dicek');
   }
   else if (d.edit) { edit=S.data[tab].find(r=>r.ID===d.edit); render(); scrollTo(0,0); }
   else if ('cancel' in d) { edit=mode=null; render(); }
@@ -216,8 +350,8 @@ document.addEventListener('click', async e => {
     // Klik dua kali untuk konfirmasi
     if (!b.dataset.yakin) { b.dataset.yakin=1; b.textContent='Klik lagi untuk hapus'; return; }
     b.disabled = true;
-    const m = mode ? 'Hadir' : tab, res = await call('hapus', token, m, d.del);
-    if (admin[m]) admin[m]=res; else S.data[m]=res;
+    await call('hapus', token, mode ? 'Hadir' : tab==='Program' ? 'Proker' : tab, d.del);
+    S = await call('getPublicData'); admin = await call('getAdminData', token);
     edit=null; render(); note('Data dihapus');
   }
   else if (b.id==='adm') {
@@ -236,12 +370,22 @@ document.addEventListener('submit', async e => {
     if (f.id==='fl') { token = await call('login', v.pw); admin = await call('getAdminData', token); render(); }
     else if (f.id==='fb') {
       const file = f.elements.file.files[0];
+      const fd = new FormData(f);
+      v.Bulan = fd.getAll('bln').map(m => v.th+'-'+m).join(',');
+      if (!v.Bulan) note('Pilih minimal satu bulan.');
+      else
       if (file.size > 5*1024*1024) note('Ukuran file maksimal 5 MB.');
       else {
         delete v.file; v.mime = file.type; busy(1);
-        try { v.data = await base64(file); await call('uploadBukti', v); } finally { busy(-1); }
-        f.reset(); note('Bukti terkirim, menunggu verifikasi.');
+        try { v.data = await base64(file); await call('uploadBukti', v); S = await call('getPublicData'); if (token) admin = await call('getAdminData', token); } finally { busy(-1); }
+        render(); note('Bukti terkirim dan masuk laporan.');
       }
+    }
+    else if (f.id==='fp') {
+      const file = f.elements.file.files[0];
+      busy(1);
+      try { await call('uploadProker', token, { Judul:v.Judul, nama:file.name, mime:file.type, data:await base64(file) }); S = await call('getPublicData'); } finally { busy(-1); }
+      render(); note('Program kerja diunggah.');
     }
     else if (f.id==='fh') {
       const c = f.querySelector('canvas');
