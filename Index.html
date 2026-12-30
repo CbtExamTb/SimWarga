@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Warga Kompleks</title>
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+  :root{--bg:#f3f6f4;--card:#fff;--ink:#17261f;--mut:#5c6d64;--line:#d5ded8;--sign:#14593f;--on:#fff;--lamp:#f2b705;--in:#137a47;--out:#b3362b;color-scheme:light}
+  @media (prefers-color-scheme:dark){:root{--bg:#101a15;--card:#18251f;--ink:#e8f0eb;--mut:#9db0a5;--line:#2c3d34;--in:#5fd398;--out:#ff8a7d;color-scheme:dark}}
+  *{box-sizing:border-box}
+  body{margin:0;font:16px/1.55 Overpass,system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+  .wrap{max-width:760px;margin:auto;padding:14px}
+  header{background:var(--sign);color:var(--on);border:3px solid #fff;outline:3px solid var(--sign);border-radius:8px;padding:16px;margin:3px}
+  h1{margin:0;font-size:1.7rem;font-weight:800}
+  nav{margin:14px 0}
+  .menu{display:grid;grid-template-columns:repeat(3,1fr);gap:14px 8px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 8px;margin-bottom:18px}
+  .menu button{display:flex;flex-direction:column;align-items:center;gap:6px;background:none;border:0;padding:0;color:var(--ink);font-size:.85rem;line-height:1.25}
+  .menu span{display:grid;place-items:center;width:56px;height:56px;border-radius:18px;background:var(--sign);color:#fff}
+  .menu button:active span{background:var(--lamp)}
+  .menu svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  h2{margin:0;font-size:1.15rem}
+  main>h2{margin:16px 0 10px}
+  .judul{display:flex;align-items:center;gap:12px}
+  button{font:600 .95rem Overpass,sans-serif;padding:9px 14px;border:1px solid var(--sign);border-radius:6px;background:var(--sign);color:var(--on);cursor:pointer}
+  button.alt{background:transparent;color:var(--ink);border-color:var(--line)}
+  button:disabled{opacity:.5}
+  :focus-visible{outline:3px solid var(--lamp)}
+  article,form,.saldo{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px;margin-bottom:10px}
+  h3{margin:0 0 4px;font-size:1.05rem}
+  small{color:var(--mut)}
+  p{margin:6px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+  .saldo{border-left:8px solid var(--lamp)}
+  .saldo b{display:block;font-size:2rem;font-weight:800}
+  .Masuk{color:var(--in)} .Keluar{color:var(--out)}
+  label{display:block;margin-bottom:10px;font-weight:600}
+  input,select,textarea{display:block;width:100%;margin-top:4px;padding:9px;font:inherit;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px}
+  textarea{min-height:90px}
+  .aksi{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+  .gulir{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:8px;margin-bottom:10px}
+  table{width:100%;border-collapse:collapse;font-size:.9rem}
+  th,td{border:1px solid var(--line);padding:8px;text-align:left;vertical-align:middle}
+  .n{text-align:right;white-space:nowrap}
+  td.aksi,th.aksi{display:table-cell}
+  canvas{display:block;width:100%;background:#fff;border:1px dashed #888;border-radius:6px;touch-action:none}
+  article img{max-width:100%} td img{height:48px;background:#fff}
+  #load{position:fixed;inset:0;z-index:9;display:flex;align-items:center;justify-content:center;background:#0006;color:#fff;gap:10px;font-weight:600}
+  #load[hidden]{display:none}
+  #load i{width:30px;height:30px;border:4px solid #fff5;border-top-color:var(--lamp);border-radius:50%;animation:p .8s linear infinite}
+  @keyframes p{to{transform:rotate(360deg)}}
+  @media print{:root{--ink:#000;--line:#000;--card:#fff;--bg:#fff}header,nav,.aksi,#msg,#load{display:none!important}.gulir{border:0;overflow:visible}}
+  #msg{position:fixed;bottom:12px;left:12px;right:12px;max-width:420px;margin:auto;background:var(--ink);color:var(--bg);padding:12px;border-radius:8px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><h1 id="app">Warga Kompleks</h1><div>Informasi bersama untuk semua warga</div></header>
+  <nav id="nav"></nav>
+  <main id="main">Memuat data…</main>
+  <div class="aksi"><button class="alt" id="adm">Masuk pengurus</button></div>
+</div>
+<div id="load" hidden><i></i>Memproses…</div>
+<div id="msg" role="status" hidden></div>
+<script>
+// GANTI dengan URL Web App Apps Script Anda (berakhiran /exec)
+const API = 'https://script.google.com/macros/s/AKfycbytTD1GCdyl8rT-zuheBsO_tcIFz5FzQg9Y5iteFIKBXC2jQHw4CjPEx7Brkjfl7C_8/exec';
+// [label, path ikon SVG]
+const MENU = {
+  Keuangan: ['Keuangan','M3 7h15a3 3 0 013 3v8a2 2 0 01-2 2H5a2 2 0 01-2-2zM3 7l12-4v4M16 14h1'],
+  Pembayaran: ['Bukti bayar','M12 16V4M7 9l5-5 5 5M4 15v5h16v-5'],
+  Program: ['Program kerja','M9 4h6v3H9zM9 5H5v16h14V5h-4M8 13l3 3 5-6'],
+  Rapat: ['Rapat','M4 5h16v16H4zM4 10h16M8 3v4M16 3v4'],
+  Pengurus: ['Pengurus','M9 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM2 20c0-8 14-8 14 0M16 4a3.5 3.5 0 010 7M18 14c3 1 4 3 4 6'],
+  Saran: ['Kotak saran','M4 4h16v13H9l-5 4zM8 9h8M8 13h5']
+};
+let S, tab = 'Pengumuman', token = '', admin = {}, edit = null, mode = null, sibuk = 0;
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const rp = n => 'Rp ' + Number(n).toLocaleString('id-ID');
+const tgl = d => /^\d{4}-\d\d-\d\d$/.test(d) ? new Date(d+'T00:00').toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'}) : esc(d);
+
+function note(t){ const m=$('#msg'); m.textContent=t; m.hidden=false; clearTimeout(m.t); m.t=setTimeout(()=>m.hidden=true,3500); }
+function busy(n){ sibuk += n; $('#load').hidden = sibuk < 1; }
+function kilat(){ busy(1); setTimeout(()=>busy(-1), 300); }
+async function call(fn, ...args){
+  busy(1);
+  try {
+    // text/plain agar browser tidak mengirim preflight yang ditolak Apps Script
+    const res = await fetch(API, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify({fn, args}) });
+    const out = await res.json().catch(() => { throw new Error('API tidak bisa dibaca. Periksa URL dan akses deployment.'); });
+    if (!out.ok) throw new Error(out.error);
+    return out.data;
+  } catch (e) { note(e.message); throw e; }
+  finally { busy(-1); }
+}
+const hapusBtn = id => `<button class="alt" data-del="${esc(id)}">Hapus</button>`;
+
+function tabelKas(){
+  let saldo = 0;
+  const baris = [...S.data.Keuangan].sort((a,b)=>a.Tanggal.localeCompare(b.Tanggal)).map(r => {
+    const masuk = r.Jenis==='Masuk'; saldo += (masuk?1:-1)*r.Jumlah;
+    return `<tr><td>${tgl(r.Tanggal)}</td><td>${esc(r.Keterangan)}</td><td class="n Masuk">${masuk?rp(r.Jumlah):''}</td><td class="n Keluar">${masuk?'':rp(r.Jumlah)}</td><td class="n">${rp(saldo)}</td>${token?`<td><div class="aksi"><button class="alt" data-edit="${esc(r.ID)}">Ubah</button>${hapusBtn(r.ID)}</div></td>`:''}</tr>`;
+  }).join('');
+  return `<div class="gulir"><table><tr><th>Tanggal</th><th>Keterangan</th><th>Masuk</th><th>Keluar</th><th>Saldo</th>${token?'<th>Aksi</th>':''}</tr>${baris||'<tr><td colspan="6">Belum ada transaksi.</td></tr>'}</table></div>`;
+}
+
+function halamanHadir(){
+  const r = S.data.Rapat.find(x=>x.ID===mode.id);
+  const judul = `<h3>Daftar hadir rapat, ${tgl(r.Tanggal)} pukul ${esc(r.Jam)}</h3><p>Tempat: ${esc(r.Tempat)}\nAgenda: ${esc(r.Agenda)}</p>`;
+  const kembali = '<button type="button" class="alt" data-cancel>Kembali</button>';
+  if (!mode.cetak) return `<form id="fh">${judul}<label>Nama<input name="Nama" maxlength="60" required></label><label>Blok/No. rumah<input name="Blok" maxlength="20" required></label>Tanda tangan<canvas width="400" height="150"></canvas><div class="aksi"><button>Kirim kehadiran</button><button type="button" class="alt" data-bersih>Ulangi tanda tangan</button>${kembali}</div></form>`;
+  const baris = admin.Hadir.filter(h=>h.RapatID===r.ID).map((h,i)=>`<tr><td>${i+1}</td><td>${esc(h.Nama)}</td><td>${esc(h.Blok)}</td><td>${esc(h.Waktu.slice(11))}</td><td><img src="${esc(h.TTD)}" alt="Tanda tangan"></td><td class="aksi">${hapusBtn(h.ID)}</td></tr>`).join('');
+  return `${judul}<div class="gulir"><table><tr><th>No</th><th>Nama</th><th>Blok</th><th>Jam</th><th>Tanda tangan</th><th class="aksi">Aksi</th></tr>${baris}</table></div><div class="aksi"><button data-print>Cetak daftar hadir</button>${kembali}</div>`;
+}
+
+function pasangTtd(){
+  const c = $('canvas'); if (!c) return;
+  const x = c.getContext('2d'); x.lineWidth = 2.5; x.lineCap = 'round';
+  let turun = false;
+  const pos = e => { const k = c.getBoundingClientRect(); return [(e.clientX-k.left)*c.width/k.width, (e.clientY-k.top)*c.height/k.height]; };
+  c.onpointerdown = e => { turun = true; c.setPointerCapture(e.pointerId); x.beginPath(); x.moveTo(...pos(e)); };
+  c.onpointermove = e => { if (turun) { x.lineTo(...pos(e)); x.stroke(); c.dataset.isi = 1; } };
+  c.onpointerup = c.onpointercancel = () => turun = false;
+}
+const base64 = file => new Promise((ok,no) => { const r = new FileReader(); r.onload = () => ok(r.result.split(',')[1]); r.onerror = no; r.readAsDataURL(file); });
+
+function field([key,type,opts], val=''){
+  const req = S.optional.includes(key) ? '' : 'required';
+  let el;
+  if (type==='area') el = `<textarea name="${key}" ${req}>${esc(val)}</textarea>`;
+  else if (type==='select') el = `<select name="${key}">${opts.map(o=>`<option ${o===val?'selected':''}>${o}</option>`).join('')}</select>`;
+  else el = `<input name="${key}" type="${type}" value="${esc(val)}" ${type==='number'?'min="0"':''} ${req}>`;
+  return `<label>${key}${el}</label>`;
+}
+
+function card(r){
+  const view = {
+    Pengumuman: () => `<h3>${esc(r.Judul)}</h3><small>${tgl(r.Tanggal)}</small><p>${esc(r.Isi)}</p>`,
+    Keuangan: () => `<h3 class="${esc(r.Jenis)}">${r.Jenis==='Masuk'?'+':'−'} ${rp(r.Jumlah)}</h3><p>${esc(r.Keterangan)}</p><small>${tgl(r.Tanggal)}</small>`,
+    Program: () => `<h3>${esc(r.Program)}</h3><p>Penanggung jawab: ${esc(r['Penanggung Jawab'])}\nTarget: ${esc(r.Target)}\nStatus: <b>${esc(r.Status)}</b></p>`,
+    Rapat: () => `<h3>${tgl(r.Tanggal)}, pukul ${esc(r.Jam)}</h3><small>${esc(r.Tempat)}</small><p>${esc(r.Agenda)}</p>${r.Notulen?`<p><b>Notulen:</b> ${esc(r.Notulen)}</p>`:''}`,
+    Pengurus: () => `<small>${esc(r.Jabatan)}</small><h3>${esc(r.Nama)}</h3><small>${esc(r.Kontak)}</small>`,
+    Pembayaran: () => `<h3>${rp(r.Jumlah)}, ${esc(r.Status)}</h3><p>${esc(r.Keterangan)}</p><small>${esc(r.Nama)} ${esc(r.Blok)}, ${tgl(r.Tanggal)}</small><div class="aksi"><button data-lihat="${esc(r.ID)}">Lihat bukti</button>${r.Status==='Menunggu'?`<button data-verif="${esc(r.ID)}">Verifikasi dan catat ke kas</button>`:''}</div><div id="b-${esc(r.ID)}"></div>`,
+    Saran: () => `<p>${esc(r.Saran)}</p><small>${esc(r.Nama)} ${esc(r.Blok)}, ${tgl(r.Tanggal)}</small>`
+  }[tab]();
+  const extra = tab!=='Rapat' ? '' : `<div class="aksi">${r.Tanggal===S.today?`<button data-isi="${esc(r.ID)}">Isi daftar hadir</button>`:''}${token?`<button class="alt" data-daftar="${esc(r.ID)}">Lihat dan cetak daftar hadir</button>`:''}</div>`;
+  const btn = token ? `<div class="aksi">${tab!=='Saran'&&tab!=='Pembayaran'?`<button class="alt" data-edit="${esc(r.ID)}">Ubah</button>`:''}<button class="alt" data-del="${esc(r.ID)}">Hapus</button></div>` : '';
+  return `<article>${view}${extra}${btn}</article>`;
+}
+
+function rows(){
+  const list = [...(admin[tab] || S.data[tab] || [])];
+  if (tab==='Pengurus') return list.sort((a,b)=>a.Urutan-b.Urutan);
+  if (tab==='Program') return list;
+  return list.sort((a,b)=>b.Tanggal.localeCompare(a.Tanggal));
+}
+
+function render(){
+  $('#nav').innerHTML = tab==='Pengumuman'
+    ? `<div class="menu">${Object.entries(MENU).map(([k,[label,d]])=>`<button data-tab="${k}"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg></span>${label}</button>`).join('')}</div>`
+    : `<div class="judul"><button class="alt" data-tab="Pengumuman">‹ Beranda</button><h2>${MENU[tab][0]}</h2></div>`;
+  $('#adm').textContent = token ? 'Keluar dari mode pengurus' : 'Masuk pengurus';
+  if (mode) { $('#main').innerHTML = halamanHadir(); return pasangTtd(); }
+  // Di beranda menu berada di bawah pengumuman, di halaman lain di atas
+  $('#main')[tab==='Pengumuman' ? 'after' : 'before']($('#nav'));
+  let h = tab==='Pengumuman' ? '<h2>Pengumuman warga</h2>' : '';
+  if (tab==='Keuangan') {
+    const sum = j => S.data.Keuangan.filter(r=>r.Jenis===j).reduce((a,r)=>a+Number(r.Jumlah),0);
+    h += `<div class="saldo">Saldo kas saat ini<b>${rp(sum('Masuk')-sum('Keluar'))}</b><span class="Masuk">Masuk ${rp(sum('Masuk'))}</span><br><span class="Keluar">Keluar ${rp(sum('Keluar'))}</span></div>`;
+  }
+  if (tab==='Pembayaran') {
+    h += `<form id="fb"><h3>Upload bukti pembayaran</h3><label>Nama<input name="Nama" maxlength="60" required></label><label>Blok/No. rumah<input name="Blok" maxlength="20" required></label><label>Untuk pembayaran<input name="Keterangan" maxlength="200" placeholder="Iuran keamanan Januari 2027" required></label><label>Jumlah (Rp)<input name="Jumlah" type="number" min="1" required></label><label>Bukti (JPG, PNG, PDF, maks. 5 MB)<input name="file" type="file" accept="image/jpeg,image/png,application/pdf" required></label><button>Kirim bukti</button></form>`;
+  } else if (tab==='Saran') {
+    h += `<form id="fs"><label>Nama (boleh dikosongkan)<input name="Nama" maxlength="60"></label><label>Blok/No. rumah<input name="Blok" maxlength="20"></label><label>Saran<textarea name="Saran" maxlength="1000" required></textarea></label><button>Kirim saran</button></form>`;
+  } else if (token) {
+    h += `<form id="fa"><h3>${edit?'Ubah data':'Tambah data'}</h3>${S.schema[tab].map(f=>field(f, edit?edit[f[0]]:'')).join('')}<div class="aksi"><button>Simpan</button>${edit?'<button type="button" class="alt" data-cancel>Batal</button>':''}</div></form>`;
+  }
+  if (tab==='Keuangan') h += tabelKas();
+  else if (!['Saran','Pembayaran'].includes(tab) || token) h += rows().map(card).join('') || '<article>Belum ada data.</article>';
+  $('#main').innerHTML = h;
+}
+
+document.addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const d = b.dataset;
+  if (!d.del && !d.lihat && !d.verif && !(b.form && b.type==='submit')) kilat();
+  if (d.tab) { tab=d.tab; edit=mode=null; render(); scrollTo(0,0); }
+  else if (d.isi) { mode={id:d.isi}; render(); }
+  else if (d.daftar) { admin = await call('getAdminData', token); mode={id:d.daftar,cetak:true}; render(); }
+  else if ('print' in d) setTimeout(()=>window.print(), 400);
+  else if ('bersih' in d) { const c=$('canvas'); c.getContext('2d').clearRect(0,0,c.width,c.height); delete c.dataset.isi; }
+  else if (d.lihat) {
+    const f = await call('lihatBukti', token, d.lihat);
+    document.getElementById('b-'+d.lihat).innerHTML = f.mime==='application/pdf' ? `<p><a href="${f.url}" download="bukti.pdf">Unduh PDF</a></p>` : `<img src="${f.url}" alt="Bukti pembayaran">`;
+  }
+  else if (d.verif) {
+    b.disabled = true;
+    const res = await call('verifikasi', token, d.verif);
+    admin.Pembayaran = res.Pembayaran; S.data.Keuangan = res.Keuangan; render(); note('Pembayaran diverifikasi');
+  }
+  else if (d.edit) { edit=S.data[tab].find(r=>r.ID===d.edit); render(); scrollTo(0,0); }
+  else if ('cancel' in d) { edit=mode=null; render(); }
+  else if (d.del) {
+    // Klik dua kali untuk konfirmasi
+    if (!b.dataset.yakin) { b.dataset.yakin=1; b.textContent='Klik lagi untuk hapus'; return; }
+    b.disabled = true;
+    const m = mode ? 'Hadir' : tab, res = await call('hapus', token, m, d.del);
+    if (admin[m]) admin[m]=res; else S.data[m]=res;
+    edit=null; render(); note('Data dihapus');
+  }
+  else if (b.id==='adm') {
+    if (token) { token=''; admin={}; edit=mode=null; return render(); }
+    mode=null;
+    $('#main').innerHTML = '<form id="fl"><label>Password pengurus<input type="password" name="pw" required></label><button>Masuk</button></form>';
+  }
+});
+
+document.addEventListener('submit', async e => {
+  e.preventDefault();
+  const f = e.target, v = Object.fromEntries(new FormData(f)), b = e.submitter || f.querySelector('button');
+  kilat();
+  b.disabled = true;
+  try {
+    if (f.id==='fl') { token = await call('login', v.pw); admin = await call('getAdminData', token); render(); }
+    else if (f.id==='fb') {
+      const file = f.elements.file.files[0];
+      if (file.size > 5*1024*1024) note('Ukuran file maksimal 5 MB.');
+      else {
+        delete v.file; v.mime = file.type; busy(1);
+        try { v.data = await base64(file); await call('uploadBukti', v); } finally { busy(-1); }
+        f.reset(); note('Bukti terkirim, menunggu verifikasi.');
+      }
+    }
+    else if (f.id==='fh') {
+      const c = f.querySelector('canvas');
+      if (!c.dataset.isi) note('Tanda tangan masih kosong.');
+      else {
+        v.RapatID = mode.id; v.TTD = c.toDataURL('image/png');
+        await call('isiHadir', v); mode=null; render(); note('Kehadiran tercatat. Terima kasih!');
+      }
+    }
+    else if (f.id==='fs') { await call('kirimSaran', v); f.reset(); note('Saran terkirim. Terima kasih!'); }
+    else {
+      const m = tab; if (edit) v.ID = edit.ID;
+      S.data[m] = await call('simpan', token, m, v);
+      edit=null; render(); note('Data disimpan');
+    }
+  } catch (err) {} // pesan sudah ditampilkan oleh call()
+  b.disabled = false;
+});
+
+call('getPublicData').then(d => { S=d; $('#app').textContent=d.app; render(); })
+  .catch(e => $('#main').textContent = e.message);
+</script>
+</body>
+</html>
