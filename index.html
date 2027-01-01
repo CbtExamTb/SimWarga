@@ -57,6 +57,8 @@
   .cek{display:grid;grid-template-columns:repeat(4,1fr)} .cek input{display:inline;width:auto;margin-right:4px}
   article canvas{margin-top:8px}
   @media print{.saring,form{display:none!important}}
+  td{white-space:pre-line}
+  td .aksi{white-space:normal}
   .saring{display:grid;grid-template-columns:1fr 1fr;gap:10px}
   #msg{position:fixed;bottom:12px;left:12px;right:12px;max-width:420px;margin:auto;background:var(--ink);color:var(--bg);padding:12px;border-radius:8px}
 </style>
@@ -132,10 +134,11 @@ function laporan(){
     let jumlah = 0;
     const sel = bln.map(m => {
       const bayar = S.data.Bayar.filter(p => p.Rumah===w.Rumah && bulanDari(p).includes(th+'-'+m));
-      bayar.forEach(p => jumlah += p.Jumlah / bulanDari(p).length);
+      const nominal = bayar.reduce((a,p)=>a + p.Jumlah / bulanDari(p).length, 0);
+      jumlah += nominal;
       if (!bayar.length) return '';
       const t = bayar.map(p=>p.Tanggal).sort().at(-1);
-      return (t ? t.slice(8)+'/'+t.slice(5,7) : '✓') + (bayar.some(p=>p.Status==='Menunggu') ? '*' : '');
+      return (t ? t.slice(8)+'/'+t.slice(5,7) : '✓') + (bayar.some(p=>p.Status==='Menunggu') ? '*' : '') + '\n' + Math.round(nominal).toLocaleString('id-ID');
     });
     return { w, sel, jumlah };
   });
@@ -143,7 +146,7 @@ function laporan(){
   warga.sort((a,b) => urut==='nama' ? cmp(a.w.Nama,b.w.Nama) : urut==='jumlah' ? b.jumlah-a.jumlah : cmp(a.w.Rumah,b.w.Rumah));
   const total = warga.reduce((a,r)=>a+r.jumlah,0);
   return { judul:'Rekapitulasi Iuran Bulanan', info:`${blok?'Blok '+blok:'Semua blok'}, ${bulan?namaBulan(th+'-'+bulan):'tahun '+th}, total ${rp(total)}`,
-    lebar:[50,260,80,...bln.map(()=>75),140,150], kepala:['No','Nama','Rumah',...bln.map(m=>BLN[m-1]),'Jumlah','Ket.'],
+    lebar:[50,260,80,...bln.map(()=>85),140,150], kepala:['No','Nama','Rumah',...bln.map(m=>BLN[m-1]),'Jumlah','Ket.'],
     baris: warga.map((r,i)=>[i+1, r.w.Nama, r.w.Rumah, ...r.sel, rp(r.jumlah), r.w.Keterangan]) };
 }
 
@@ -161,26 +164,26 @@ function tabelKas(){
     const r = aksi && L.list[i];
     return `<tr>${b.map(c=>`<td>${esc(c)}</td>`).join('')}${aksi ? `<td>${r.auto?'':`<div class="aksi"><button class="alt" data-edit="${esc(r.ID)}">Ubah</button>${hapusBtn(r.ID)}</div>`}</td>` : ''}</tr>`;
   }).join('');
-  return `<div class="saring">${saring}</div><h3>${L.judul}</h3><p>${esc(L.info)}\nAngka di kolom bulan = tanggal bayar. Tanda * = belum dicek pengurus.</p>
+  return `<div class="saring">${saring}</div><h3>${L.judul}</h3><p>${esc(L.info)}\nKolom bulan berisi tanggal bayar dan nominalnya. Tanda * = belum dicek pengurus.</p>
   <div class="gulir"><table><tr>${L.kepala.map(k=>`<th>${k}</th>`).join('')}${aksi?'<th>Aksi</th>':''}</tr>${baris}</table></div>
   <div class="aksi" style="margin-bottom:12px">${['png','jpeg','pdf'].map(f=>`<button data-unduh="${f}">Unduh ${f.toUpperCase()}</button>`).join('')}<button data-print>Cetak</button></div>`;
 }
 
 function unduh(format){
-  const L = laporan(), W = L.lebar.reduce((a,b)=>a+b,60), H = Math.round(W*210/297);
-  const per = format==='pdf' ? Math.floor((H-170)/34) : L.baris.length || 1;
+  const L = laporan(), W = L.lebar.reduce((a,b)=>a+b,60), H = Math.round(W*210/297), t1 = tampil==='iuran' ? 52 : 34;
+  const per = format==='pdf' ? Math.floor((H-170)/t1) : L.baris.length || 1;
   const hal = [];
   for (let i=0; i<Math.max(L.baris.length,1); i+=per) {
     const isi = L.baris.slice(i,i+per), c = document.createElement('canvas'), x = c.getContext('2d');
-    c.width = W; c.height = format==='pdf' ? H : 170+isi.length*34;
+    c.width = W; c.height = format==='pdf' ? H : 170+isi.length*t1;
     x.fillStyle = '#fff'; x.fillRect(0,0,W,c.height); x.fillStyle = '#000';
     x.font = 'bold 28px sans-serif'; x.fillText(L.judul+' '+S.app, 30, 45, W-60);
     x.font = '20px sans-serif'; x.fillText(L.info+' (* belum dicek)', 30, 80, W-60);
     [L.kepala, ...isi].forEach((b,n) => {
-      let kiri = 30; const y = 125+n*34;
+      let kiri = 30; const y = 125+n*t1;
       x.font = (n?'':'bold ')+'18px sans-serif';
-      b.forEach((t,k) => { x.fillText(String(t), kiri+4, y, L.lebar[k]-8); kiri += L.lebar[k]; });
-      x.fillRect(30, y+10, W-60, 1);
+      b.forEach((t,k) => { String(t).split('\n').forEach((u,j)=>x.fillText(u, kiri+4, y+j*20, L.lebar[k]-8)); kiri += L.lebar[k]; });
+      x.fillRect(30, y+t1-24, W-60, 1);
     });
     hal.push(c);
   }
