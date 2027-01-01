@@ -65,7 +65,7 @@
 </head>
 <body>
 <div class="wrap">
-  <header><h1 id="app">Warga Pesona Alam Residence</h1><div>Informasi bersama untuk semua warga</div></header>
+  <header><h1 id="app">Warga Peson Alam Residence</h1><div>Informasi bersama untuk semua warga</div></header>
   <nav id="nav"></nav>
   <main id="main">Memuat data…</main>
   <div class="aksi"><button class="alt" id="adm">Masuk pengurus</button></div>
@@ -364,6 +364,14 @@ document.addEventListener('click', async e => {
   }
 });
 
+// Isian diubah: peringatan ganda diperiksa ulang
+document.addEventListener('change', e => {
+  const f = e.target.form;
+  if (f?.id!=='fb' || !f.dataset.paksa) return;
+  delete f.dataset.paksa; $('#ganda')?.remove();
+  f.querySelector('button').textContent = 'Kirim bukti';
+});
+
 document.addEventListener('submit', async e => {
   e.preventDefault();
   const f = e.target, v = Object.fromEntries(new FormData(f)), b = e.submitter || f.querySelector('button:not([type])');
@@ -379,9 +387,18 @@ document.addEventListener('submit', async e => {
       else
       if (file.size > 5*1024*1024) note('Ukuran file maksimal 5 MB.');
       else {
-        delete v.file; v.mime = file.type; busy(1);
-        try { v.data = await base64(file); await call('uploadBukti', v); S = await call('getPublicData'); if (token) admin = await call('getAdminData', token); } finally { busy(-1); }
-        render(); note('Bukti terkirim dan masuk laporan.');
+        delete v.file; let ganda; v.mime = file.type; busy(1);
+        try { v.data = await base64(file); v.paksa = f.dataset.paksa || '';
+          const res = await call('uploadBukti', v);
+          ganda = res.ganda;
+          if (!ganda) { S = await call('getPublicData'); if (token) admin = await call('getAdminData', token); }
+        } finally { busy(-1); }
+        if (ganda) {
+          f.dataset.paksa = 1;
+          $('#ganda')?.remove();
+          b.insertAdjacentHTML('beforebegin', `<p id="ganda" role="alert"><b>Rumah ${esc(v.Rumah)} sudah mengunggah pembayaran ${ganda.map(namaBulan).join(', ')}.</b>\nJika ini cicilan atau pelunasan, tekan Tetap kirim.</p>`);
+          b.textContent = 'Tetap kirim';
+        } else { render(); note('Bukti terkirim dan masuk laporan.'); }
       }
     }
     else if (f.id==='fp') {
