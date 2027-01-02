@@ -84,6 +84,28 @@
   .folder i{font-size:2rem;font-style:normal} .folder small{color:#713f12}
   @media (prefers-color-scheme:dark){body{background:linear-gradient(160deg,#0f172a,#1e1b4b) fixed} h2,h3{color:#93c5fd}}
   @media print{body{background:#fff} body:not(.adm){display:none}}
+  /* Tabel bergaya modern */
+  body.lebar .wrap{max-width:1150px}
+  .gulir table{border-collapse:separate;border-spacing:0}
+  .gulir th,.gulir td{border:0;border-bottom:1px solid var(--line)}
+  .gulir th{background:#115e6b;color:#fff;padding:12px 10px}
+  .gulir tr:nth-child(odd) td{background:#f1f8fb} .gulir tr:nth-child(even) td{background:#fff}
+  .iuran{max-height:70vh;overflow:auto;box-shadow:0 8px 24px #0f172a26}
+  .iuran th{position:sticky;top:0;z-index:2;white-space:nowrap}
+  .iuran th button{background:none;padding:0;border:0;border-radius:0;font:inherit;font-weight:800;color:#fff}
+  .iuran .nama{position:sticky;left:0;z-index:1;min-width:170px;border-right:1px solid var(--line)}
+  .iuran th.nama{z-index:3}
+  .iuran td.nama{border-left:5px solid var(--w);font-weight:700}
+  .nama div{display:flex;align-items:center;gap:10px;white-space:normal}
+  .nama i{flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:var(--w);color:#fff;font:800 .8rem Overpass,sans-serif;box-shadow:0 3px 8px #0003}
+  .blok{color:var(--w);font-weight:800}
+  .chip{display:inline-block;white-space:nowrap;padding:3px 10px;border-radius:99px;font-weight:700;font-size:.8rem;background:#e2e8f0;color:#334155}
+  .chip.lunas{background:#dcfce7;color:#166534} .chip.belum{background:#ffedd5;color:#9a3412}
+  .bln{text-align:center!important;white-space:nowrap;min-width:70px}
+  .bln b{display:block;color:#15803d} .bln small{color:var(--mut)}
+  td.kosong{color:#94a3b8}
+  @media (prefers-color-scheme:dark){.gulir tr:nth-child(odd) td{background:#1e293b} .gulir tr:nth-child(even) td{background:#172033} .bln b{color:#4ade80}}
+  @media print{.iuran{max-height:none;overflow:visible;box-shadow:none} .iuran th,.iuran .nama{position:static}}
 </style>
 </head>
 <body>
@@ -182,6 +204,27 @@ function laporan(){
     baris: warga.map((r,i)=>[i+1, r.w.Nama, r.w.Rumah, ...r.sel, rp(r.jumlah), r.w.Keterangan]) };
 }
 
+// Tabel iuran bergaya kartu: avatar, status, header dan kolom nama tetap
+const WARNA = ['#0f766e','#2563eb','#7c3aed','#db2777','#ea580c','#0e7490'];
+function tabelIuran(L){
+  const th = +(tahun || Math.max(2027, +S.today.slice(0,4))), th2 = String(th).slice(2);
+  const bln = bulan ? [+bulan] : BLN.map((b,i)=>i+1);
+  const kini = +S.today.slice(0,4), blnKini = +S.today.slice(5,7);
+  const jatuhTempo = m => th < kini || (th === kini && m <= blnKini);
+  const kepala = (k,t) => `<button data-urut="${k}">${t} ${urut===k?(k==='jumlah'?'▼':'▲'):'↕'}</button>`;
+  const baris = L.baris.map(b => {
+    const [, nama, rumah] = b, sel = b.slice(3, 3+bln.length), jumlah = b[3+bln.length], ket = b[4+bln.length];
+    const p = String(rumah).match(/^([^\/]+)\/(.+)$/) || String(rumah).match(/^(\D+)(.*)$/) || [0, rumah, ''];
+    const inisial = String(nama).split(/\s+/).filter(Boolean).slice(0,2).map(x=>x[0]).join('').toUpperCase() || '?';
+    const warna = WARNA[[...p[1]].reduce((a,c)=>a+c.charCodeAt(0),0) % WARNA.length];
+    const kurang = sel.filter((v,i)=>!v && jatuhTempo(bln[i])).length;
+    const status = kurang ? `<span class="chip belum">Belum ${kurang} bln</span>` : bln.some(jatuhTempo) || sel.every(Boolean) ? '<span class="chip lunas">Lunas</span>' : '<span class="chip">Belum jatuh tempo</span>';
+    const kolom = sel.map(v => { if (!v) return '<td class="bln kosong">○</td>'; const [t, n] = String(v).split('\n'); return `<td class="bln"><b>✓ ${esc(t.replace('✓',''))}</b><small>${esc(n)}</small></td>`; }).join('');
+    return `<tr style="--w:${warna}"><td class="nama"><div><i>${esc(inisial)}</i><span>${esc(nama)}</span></div></td><td class="blok">${esc(p[1])}</td><td>${esc(p[2])}</td><td>${status}</td>${kolom}<td class="n"><b>${esc(jumlah)}</b></td><td>${esc(ket)}</td></tr>`;
+  }).join('');
+  return `<div class="gulir iuran"><table><tr><th class="nama">${kepala('nama','Nama')}</th><th>${kepala('rumah','Blok')}</th><th>No. rumah</th><th>Status</th>${bln.map(m=>`<th class="bln">${BLN[m-1]}<br>${th2}</th>`).join('')}<th>${kepala('jumlah','Jumlah')}</th><th>Ket.</th></tr>${baris || '<tr><td colspan="18">Belum ada data warga.</td></tr>'}</table></div>`;
+}
+
 function tabelKas(){
   const L = laporan();
   const pilih = (id,label,v,daftar) => `<label>${label}<select id="${id}">${daftar.map(([k,t])=>`<option value="${esc(k)}" ${k===v?'selected':''}>${esc(t)}</option>`).join('')}</select></label>`;
@@ -197,7 +240,7 @@ function tabelKas(){
     return `<tr>${b.map(c=>`<td>${esc(c)}</td>`).join('')}${aksi ? `<td>${r.auto?'':`<div class="aksi"><button class="alt" data-edit="${esc(r.ID)}">Ubah</button>${hapusBtn(r.ID)}</div>`}</td>` : ''}</tr>`;
   }).join('');
   return `<div class="saring">${saring}</div><h3>${L.judul}</h3><p>${esc(L.info)}\nKolom bulan berisi tanggal bayar dan nominalnya. Tanda * = belum dicek pengurus.</p>
-  <div class="gulir"><table><tr>${L.kepala.map(k=>`<th>${k}</th>`).join('')}${aksi?'<th>Aksi</th>':''}</tr>${baris}</table></div>
+  ${tampil==='iuran' ? tabelIuran(L) : `<div class="gulir"><table><tr>${L.kepala.map(k=>`<th>${k}</th>`).join('')}${aksi?'<th>Aksi</th>':''}</tr>${baris}</table></div>`}
   ${token ? `<div class="aksi" style="margin-bottom:12px">${['png','jpeg','pdf'].map(f=>`<button data-unduh="${f}">Unduh ${f.toUpperCase()}</button>`).join('')}<button data-print>Cetak</button></div>` : ''}`;
 }
 
@@ -370,6 +413,7 @@ function rows(){
 function render(){
   if (!S) return;
   document.body.classList.toggle('adm', !!token);
+  document.body.classList.toggle('lebar', tab==='Keuangan' && !mode);
   $('#nav').innerHTML = tab==='Pengumuman'
     ? `<div class="menu">${Object.entries(MENU).filter(([k])=>token||k!=='Pengaturan').map(([k,[label,d]])=>`<button data-tab="${k}"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg></span>${label}</button>`).join('')}</div>`
     : `<div class="judul"><button class="alt" data-tab="Pengumuman">‹ Beranda</button><h2>${MENU[tab][0]}</h2></div>`;
@@ -437,6 +481,7 @@ document.addEventListener('click', async e => {
     edit=null; render(); note('Data dihapus');
   }
   else if (b.id==='adm') keluar();
+  else if (d.urut) { urut = d.urut; render(); }
   else if (d.folder!==undefined) { folder = d.folder; render(); }
 });
 
