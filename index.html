@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Warga Pesona Alam Residence</title>
+<title>Warga Kompleks</title>
 <link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
   :root{--bg:#f3f6f4;--card:#fff;--ink:#17261f;--mut:#5c6d64;--line:#d5ded8;--sign:#14593f;--on:#fff;--lamp:#f2b705;--in:#137a47;--out:#b3362b;color-scheme:light}
@@ -61,11 +61,34 @@
   td .aksi{white-space:normal}
   .saring{display:grid;grid-template-columns:1fr 1fr;gap:10px}
   #msg{position:fixed;bottom:12px;left:12px;right:12px;max-width:420px;margin:auto;background:var(--ink);color:var(--bg);padding:12px;border-radius:8px}
+  /* Tampilan berwarna */
+  body{background:linear-gradient(160deg,#e8f7ff,#fff4e6 55%,#f3ecff) fixed}
+  header{background:linear-gradient(120deg,#0f766e,#2563eb,#7c3aed);border:0;outline:0;border-radius:20px;padding:20px}
+  #online{font-size:.85rem;margin-top:6px}
+  article,form,.saldo,.gulir,.menu{border:0;border-radius:18px;box-shadow:0 4px 16px #1e293b18}
+  article{border-top:5px solid #38bdf8} article:nth-of-type(3n+2){border-color:#fb923c} article:nth-of-type(3n){border-color:#a78bfa}
+  .saldo{background:linear-gradient(120deg,#fef3c7,#fde68a);color:#422006;border:0} .saldo span{color:#422006}
+  button{border:0;border-radius:999px;background:linear-gradient(120deg,#0f766e,#2563eb);color:#fff}
+  button.alt{border:1px solid #93c5fd}
+  th{background:#2563eb;color:#fff} h2,h3{color:#1d4ed8}
+  .menu button,nav .menu button{background:none;color:var(--ink)}
+  .menu button:nth-child(1) span{background:linear-gradient(135deg,#34d399,#059669)}
+  .menu button:nth-child(2) span{background:linear-gradient(135deg,#60a5fa,#2563eb)}
+  .menu button:nth-child(3) span{background:linear-gradient(135deg,#fbbf24,#ea580c)}
+  .menu button:nth-child(4) span{background:linear-gradient(135deg,#f472b6,#db2777)}
+  .menu button:nth-child(5) span{background:linear-gradient(135deg,#a78bfa,#6d28d9)}
+  .menu button:nth-child(6) span{background:linear-gradient(135deg,#22d3ee,#0e7490)}
+  .menu button:nth-child(7) span{background:linear-gradient(135deg,#94a3b8,#475569)}
+  .folder{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+  .folder button{display:flex;flex-direction:column;align-items:center;border-radius:16px;background:#fef3c7;color:#422006}
+  .folder i{font-size:2rem;font-style:normal} .folder small{color:#713f12}
+  @media (prefers-color-scheme:dark){body{background:linear-gradient(160deg,#0f172a,#1e1b4b) fixed} h2,h3{color:#93c5fd}}
+  @media print{body{background:#fff} body:not(.adm){display:none}}
 </style>
 </head>
 <body>
 <div class="wrap">
-  <header><h1 id="app">Warga Peson Alam Residence</h1><div>Informasi bersama untuk semua warga</div></header>
+  <header><h1 id="app">Warga Kompleks</h1><div id="sub">Informasi bersama untuk semua warga</div><div id="online"></div></header>
   <nav id="nav"></nav>
   <main id="main">Memuat data…</main>
   <div class="aksi"><button class="alt" id="adm">Masuk pengurus</button></div>
@@ -86,6 +109,15 @@ const MENU = {
   Pengurus: ['Pengurus','M9 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM2 20c0-8 14-8 14 0M16 4a3.5 3.5 0 010 7M18 14c3 1 4 3 4 6'],
   Saran: ['Kotak saran','M4 4h16v13H9l-5 4zM8 9h8M8 13h5']
 };
+MENU.Pengaturan = ['Pengaturan','M12 9a3 3 0 100 6 3 3 0 000-6zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2'];
+
+function identitas(i){
+  $('#app').textContent = document.title = i.app;
+  $('#sub').textContent = [i.alamat, i.rtrw && 'RT/RW ' + i.rtrw].filter(Boolean).join(', ') || 'Informasi bersama untuk semua warga';
+}
+function formAtur(){
+  return `<form id="fg"><h3>Identitas kompleks</h3><label>Nama perumahan/kompleks<input name="nama" maxlength="80" value="${esc(S.app)}" required></label><label>Alamat (opsional)<input name="alamat" maxlength="150" value="${esc(S.alamat)}"></label><label>RT/RW (opsional)<input name="rtrw" maxlength="30" value="${esc(S.rtrw)}" placeholder="01/05"></label><h3>Password warga</h3><label>Password baru (kosongkan jika tidak diganti)<input name="passwordWarga" type="text" minlength="6" autocomplete="off"></label><button>Simpan pengaturan</button></form>`;
+}
 let S, tab = 'Pengumuman', token = '', admin = {}, edit = null, mode = null, sibuk = 0;
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -120,7 +152,7 @@ function semua(){
 }
 
 function laporan(){
-  const th = tahun || S.today.slice(0,4);
+  const th = tahun || String(Math.max(2027, +S.today.slice(0,4)));
   if (tampil==='kas') {
     let saldo = 0;
     const per = bulan ? th+'-'+bulan : '';
@@ -155,7 +187,7 @@ function tabelKas(){
   const pilih = (id,label,v,daftar) => `<label>${label}<select id="${id}">${daftar.map(([k,t])=>`<option value="${esc(k)}" ${k===v?'selected':''}>${esc(t)}</option>`).join('')}</select></label>`;
   const th = +S.today.slice(0,4);
   const saring = pilih('tampil','Laporan',tampil,[['iuran','Iuran per blok'],['kas','Buku kas']])
-    + pilih('tahun','Tahun',tahun||String(th),[th+1,th,th-1].map(t=>[String(t),t]))
+    + pilih('tahun','Tahun',tahun||String(Math.max(th,2027)),TAHUN().map(t=>[String(t),t]))
     + pilih('bulan','Bulan',bulan,[['','Semua bulan'],...BLN.map((b,i)=>[String(i+1).padStart(2,'0'),b])])
     + (tampil==='iuran' ? pilih('blok','Blok',blok,[['','Semua blok'],...[...new Set(S.data.Warga.map(w=>w.Grup))].map(g=>[g,g])])
       + pilih('urut','Urutkan',urut,[['rumah','Nomor rumah'],['nama','Nama'],['jumlah','Jumlah terbesar']]) : '');
@@ -166,7 +198,7 @@ function tabelKas(){
   }).join('');
   return `<div class="saring">${saring}</div><h3>${L.judul}</h3><p>${esc(L.info)}\nKolom bulan berisi tanggal bayar dan nominalnya. Tanda * = belum dicek pengurus.</p>
   <div class="gulir"><table><tr>${L.kepala.map(k=>`<th>${k}</th>`).join('')}${aksi?'<th>Aksi</th>':''}</tr>${baris}</table></div>
-  <div class="aksi" style="margin-bottom:12px">${['png','jpeg','pdf'].map(f=>`<button data-unduh="${f}">Unduh ${f.toUpperCase()}</button>`).join('')}<button data-print>Cetak</button></div>`;
+  ${token ? `<div class="aksi" style="margin-bottom:12px">${['png','jpeg','pdf'].map(f=>`<button data-unduh="${f}">Unduh ${f.toUpperCase()}</button>`).join('')}<button data-print>Cetak</button></div>` : ''}`;
 }
 
 function unduh(format){
@@ -202,22 +234,64 @@ function unduh(format){
 
 function formBayar(){
   const th = +S.today.slice(0,4);
-  return `<form id="fb"><h3>Upload bukti pembayaran</h3><label>Rumah<select name="Rumah" required><option value="">Pilih rumah</option>${S.data.Warga.map(w=>`<option value="${esc(w.Rumah)}">${esc(w.Rumah+' '+w.Nama)}</option>`).join('')}</select></label>
-  <label>Tahun iuran<select name="th">${[th-1,th,th+1].map(t=>`<option ${t===th?'selected':''}>${t}</option>`).join('')}</select></label>
+  return `<form id="fb"><h3>Upload bukti pembayaran</h3><label>Rumah<select name="Rumah" required>${token?'<option value="">Pilih rumah</option>':''}${S.data.Warga.filter(w=>token||w.Rumah===S.rumah).map(w=>`<option value="${esc(w.Rumah)}">${esc(w.Rumah+' '+w.Nama)}</option>`).join('')}</select></label>
+  <label>Tahun iuran<select name="th">${TAHUN().map(t=>`<option ${t===th?'selected':''}>${t}</option>`).join('')}</select></label>
   <div class="cek">${BLN.map((b,i)=>`<label><input type="checkbox" name="bln" value="${String(i+1).padStart(2,'0')}">${b}</label>`).join('')}</div>
   <label>Tanggal bayar<input name="Tanggal" type="date" value="${S.today}" max="${S.today}" required></label><label>Total dibayar (Rp)<input name="Jumlah" type="number" min="1" required></label><label>Bukti (JPG, PNG, PDF, maks. 5 MB)<input name="file" type="file" accept="image/jpeg,image/png,application/pdf" required></label><button>Kirim bukti</button></form>`;
 }
 
-function halamanProker(){
-  const unggah = token ? `<form id="fp"><h3>Upload program kerja</h3><label>Judul<input name="Judul" maxlength="150" required></label><label>File Word (maks. 5 MB)<input name="file" type="file" accept=".doc,.docx" required></label><button>Unggah</button></form>` : '';
-  return unggah + (S.data.Proker.map(p=>`<article><h3>${esc(p.Judul)}</h3><small>${tgl(p.Tanggal)}</small><div class="aksi"><button data-baca="${esc(p.ID)}">Lihat</button><button class="alt" data-pdf="${esc(p.ID)}">Download PDF</button>${token?hapusBtn(p.ID):''}</div><div id="p-${esc(p.ID)}"></div></article>`).join('') || '<article>Belum ada dokumen.</article>');
+const DOK = { Program:'Proker', Pengurus:'Struktur' };
+function halamanDok(){
+  const unggah = token ? `<form id="fp"><h3>Upload ${MENU[tab][0].toLowerCase()}</h3><label>Judul<input name="Judul" maxlength="150" required></label><label>File Word atau PDF (maks. 5 MB)<input name="file" type="file" accept=".doc,.docx,.pdf" required></label><button>Unggah</button></form>` : '';
+  return unggah + (S.data[DOK[tab]].map(p=>`<article><h3>${esc(p.Judul)}</h3><small>${tgl(p.Tanggal)}</small><div class="aksi"><button data-baca="${esc(p.ID)}">Lihat</button>${token?`<button class="alt" data-pdf="${esc(p.ID)}">Download PDF</button>${hapusBtn(p.ID)}`:''}</div><div id="p-${esc(p.ID)}"></div></article>`).join('') || '<article>Belum ada dokumen.</article>');
 }
 
+// Folder bukti bayar: Tahun > Bulan, sama dengan susunan di Google Drive
+let folder = '';
+const NAMA = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+function halamanFolder(){
+  const isi = (admin.Pembayaran||[]).filter(p=>bulanDari(p).some(b=>b.startsWith(folder)));
+  const kembali = folder ? `<p><button class="alt" data-folder="${folder.length>4?folder.slice(0,4):''}">‹ ${folder.length>4?folder.slice(0,4):'Semua folder'}</button></p>` : '';
+  if (folder.length===7) return kembali + `<h3>📂 ${namaBulan(folder)}</h3>` + (isi.map(card).join('') || '<article>Folder kosong.</article>');
+  const n = {};
+  isi.forEach(p=>new Set(bulanDari(p).filter(b=>b.startsWith(folder)).map(b=>b.slice(0, folder?7:4))).forEach(k=>n[k]=(n[k]||0)+1));
+  return kembali + '<h3>Folder bukti bayar</h3><div class="folder">' + (Object.keys(n).sort().map(k=>`<button data-folder="${esc(k)}"><i>📁</i>${folder?NAMA[+k.slice(5)-1]:esc(k)}<small>${n[k]} bukti</small></button>`).join('') || 'Belum ada bukti.') + '</div>';
+}
+
+// Login, sesi, dan jumlah pengguna online
+let kunci = '';
+const simpanSesi = v => { try { v ? sessionStorage.setItem('sesi', v) : sessionStorage.removeItem('sesi'); } catch (e) {} };
+function formMasuk(){
+  $('#nav').innerHTML = ''; $('#adm').hidden = true; $('#online').textContent = '';
+  $('#main').innerHTML = '<form id="fl"><h3>👋 Selamat datang</h3><label>Username (nomor rumah, atau pengurus)<input name="user" placeholder="Contoh: C1" autocapitalize="characters" required></label><label for="pw">Password</label><div class="pw"><input type="password" id="pw" name="pw" required autocomplete="current-password"><button type="button" class="alt" data-mata aria-label="Tampilkan password" aria-pressed="false">👁</button></div><button>Masuk</button></form>';
+  call('info').then(identitas).catch(()=>{});
+}
+function keluar(){ kunci = token = ''; S = null; admin = {}; edit = mode = null; tab = 'Pengumuman'; folder = ''; simpanSesi(''); formMasuk(); }
+async function muat(){
+  S = await call('getPublicData', kunci);
+  token = S.admin ? kunci : '';
+  if (token) admin = await call('getAdminData', token);
+  identitas(S); $('#adm').hidden = false;
+  render(); ping();
+}
+function ping(){
+  if (!kunci || document.hidden) return;
+  const p = call('online', kunci); busy(-1); // tanpa animasi loading
+  p.then(n => $('#online').textContent = `🟢 ${n} pengguna online`).catch(()=>{}).finally(()=>busy(1));
+}
+setInterval(ping, 60000);
+function tanya(f, b, v){
+  f.dataset.yakin = 1;
+  b.insertAdjacentHTML('beforebegin', `<p id="yakin" role="alert"><b>Apakah data ini sudah benar?</b>\nTanggal bayar: ${tgl(v.Tanggal)}\nRumah: ${esc(f.elements.Rumah.value)}\nBulan: ${v.Bulan.split(',').map(namaBulan).join(', ')}\nTotal: ${rp(v.Jumlah)}</p>`);
+  b.textContent = 'Ya, sudah benar. Kirim';
+}
+const TAHUN = () => Array.from({length: Math.max(2027, +S.today.slice(0,4)) - 2024}, (_,i) => 2027+i);
+
 async function proker(id, unduhSaja){
-  const data = await call('lihatProker', id);
+  const data = await call('lihatDok', kunci, DOK[tab], id);
   if (unduhSaja) {
     const a = document.createElement('a');
-    a.href = 'data:application/pdf;base64,'+data; a.download = 'program-kerja.pdf';
+    a.href = 'data:application/pdf;base64,'+data; a.download = (DOK[tab]==='Proker'?'program-kerja.pdf':'susunan-pengurus.pdf');
     document.body.appendChild(a); a.click(); return a.remove();
   }
   if (!window.pdfjsLib) return note('Penampil gagal dimuat. Gunakan Download PDF.');
@@ -244,7 +318,7 @@ document.addEventListener('change', e => {
 
 function halamanHadir(){
   const r = S.data.Rapat.find(x=>x.ID===mode.id);
-  const judul = `<h3>Daftar hadir rapat, ${tgl(r.Tanggal)} pukul ${esc(r.Jam)}</h3><p>Tempat: ${esc(r.Tempat)}\nAgenda: ${esc(r.Agenda)}</p>`;
+  const judul = `<h3>Daftar hadir rapat ${esc(S.app)}, ${tgl(r.Tanggal)} pukul ${esc(r.Jam)}</h3><p>Tempat: ${esc(r.Tempat)}\nAgenda: ${esc(r.Agenda)}</p>`;
   const kembali = '<button type="button" class="alt" data-cancel>Kembali</button>';
   if (!mode.cetak) return `<form id="fh">${judul}<label>Nama<input name="Nama" maxlength="60" required></label><label>Blok/No. rumah<input name="Blok" maxlength="20" required></label>Tanda tangan<canvas width="400" height="150"></canvas><div class="aksi"><button>Kirim kehadiran</button><button type="button" class="alt" data-bersih>Ulangi tanda tangan</button>${kembali}</div></form>`;
   const baris = admin.Hadir.filter(h=>h.RapatID===r.ID).map((h,i)=>`<tr><td>${i+1}</td><td>${esc(h.Nama)}</td><td>${esc(h.Blok)}</td><td>${esc(h.Waktu.slice(11))}</td><td><img src="${esc(h.TTD)}" alt="Tanda tangan"></td><td class="aksi">${hapusBtn(h.ID)}</td></tr>`).join('');
@@ -294,13 +368,16 @@ function rows(){
 }
 
 function render(){
+  if (!S) return;
+  document.body.classList.toggle('adm', !!token);
   $('#nav').innerHTML = tab==='Pengumuman'
-    ? `<div class="menu">${Object.entries(MENU).map(([k,[label,d]])=>`<button data-tab="${k}"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg></span>${label}</button>`).join('')}</div>`
+    ? `<div class="menu">${Object.entries(MENU).filter(([k])=>token||k!=='Pengaturan').map(([k,[label,d]])=>`<button data-tab="${k}"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg></span>${label}</button>`).join('')}</div>`
     : `<div class="judul"><button class="alt" data-tab="Pengumuman">‹ Beranda</button><h2>${MENU[tab][0]}</h2></div>`;
-  $('#adm').textContent = token ? 'Keluar dari mode pengurus' : 'Masuk pengurus';
+  $('#adm').textContent = token ? 'Keluar' : 'Keluar';
   if (mode) { $('#main').innerHTML = halamanHadir(); return pasangTtd(); }
   // Di beranda menu berada di bawah pengumuman, di halaman lain di atas
   $('#main')[tab==='Pengumuman' ? 'after' : 'before']($('#nav'));
+  if (tab==='Pengaturan') { $('#main').innerHTML = formAtur(); return; }
   let h = tab==='Pengumuman' ? '<h2>Pengumuman warga</h2>' : '';
   if (tab==='Keuangan') {
     const sum = j => semua().filter(r=>r.Jenis===j).reduce((a,r)=>a+Number(r.Jumlah),0);
@@ -310,11 +387,12 @@ function render(){
     h += formBayar();
   } else if (tab==='Saran') {
     h += `<form id="fs"><label>Nama (boleh dikosongkan)<input name="Nama" maxlength="60"></label><label>Blok/No. rumah<input name="Blok" maxlength="20"></label><label>Saran<textarea name="Saran" maxlength="1000" required></textarea></label><button>Kirim saran</button></form>`;
-  } else if (token && tab!=='Program' && !(tab==='Keuangan' && tampil!=='kas')) {
+  } else if (token && !DOK[tab] && !(tab==='Keuangan' && tampil!=='kas')) {
     h += `<form id="fa"><h3>${edit?'Ubah data':'Tambah data'}</h3>${S.schema[tab].map(f=>field(f, edit?edit[f[0]]:'')).join('')}<div class="aksi"><button>Simpan</button>${edit?'<button type="button" class="alt" data-cancel>Batal</button>':''}</div></form>`;
   }
   if (tab==='Keuangan') h += tabelKas();
-  else if (tab==='Program') h += halamanProker();
+  else if (DOK[tab]) h += halamanDok();
+  else if (tab==='Pembayaran' && token) h += halamanFolder();
   else if (!['Saran','Pembayaran'].includes(tab) || token) h += rows().map(card).join('') || '<article>Belum ada data.</article>';
   $('#main').innerHTML = h;
 }
@@ -325,6 +403,7 @@ document.addEventListener('click', async e => {
   if ('mata' in d) {
     const i = $('#pw'), tampil = i.type === 'password';
     i.type = tampil ? 'text' : 'password';
+    b.textContent = tampil ? '🙈' : '👁';
     b.setAttribute('aria-pressed', tampil);
     b.setAttribute('aria-label', tampil ? 'Sembunyikan password' : 'Tampilkan password');
     return;
@@ -345,7 +424,7 @@ document.addEventListener('click', async e => {
   else if (d.verif) {
     b.disabled = true;
     const res = await call('verifikasi', token, d.verif);
-    admin.Pembayaran = res.Pembayaran; S = await call('getPublicData'); render(); note('Pembayaran ditandai sudah dicek');
+    admin.Pembayaran = res.Pembayaran; S = await call('getPublicData', kunci); render(); note('Pembayaran ditandai sudah dicek');
   }
   else if (d.edit) { edit=S.data[tab].find(r=>r.ID===d.edit); render(); scrollTo(0,0); }
   else if ('cancel' in d) { edit=mode=null; render(); }
@@ -353,23 +432,20 @@ document.addEventListener('click', async e => {
     // Klik dua kali untuk konfirmasi
     if (!b.dataset.yakin) { b.dataset.yakin=1; b.textContent='Klik lagi untuk hapus'; return; }
     b.disabled = true;
-    await call('hapus', token, mode ? 'Hadir' : tab==='Program' ? 'Proker' : tab, d.del);
-    S = await call('getPublicData'); admin = await call('getAdminData', token);
+    await call('hapus', token, mode ? 'Hadir' : DOK[tab] || tab, d.del);
+    S = await call('getPublicData', kunci); admin = await call('getAdminData', token);
     edit=null; render(); note('Data dihapus');
   }
-  else if (b.id==='adm') {
-    if (token) { token=''; admin={}; edit=mode=null; return render(); }
-    mode=null;
-    $('#main').innerHTML = '<form id="fl"><label for="pw">Password pengurus</label><div class="pw"><input type="password" id="pw" name="pw" required autocomplete="current-password"><button type="button" class="alt" data-mata aria-label="Tampilkan password" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7zM12 15a3 3 0 100-6 3 3 0 000 6z"/><path class="coret" d="M4 4l16 16"/></svg></button></div><button>Masuk</button></form>';
-  }
+  else if (b.id==='adm') keluar();
+  else if (d.folder!==undefined) { folder = d.folder; render(); }
 });
 
 // Isian diubah: peringatan ganda diperiksa ulang
 document.addEventListener('change', e => {
   const f = e.target.form;
-  if (f?.id!=='fb' || !f.dataset.paksa) return;
-  delete f.dataset.paksa; $('#ganda')?.remove();
-  f.querySelector('button').textContent = 'Kirim bukti';
+  if (f?.id!=='fb' || !(f.dataset.paksa || f.dataset.yakin)) return;
+  delete f.dataset.paksa; delete f.dataset.yakin; $('#ganda')?.remove(); $('#yakin')?.remove();
+  f.querySelector('button:not([type])').textContent = 'Kirim bukti';
 });
 
 document.addEventListener('submit', async e => {
@@ -378,7 +454,7 @@ document.addEventListener('submit', async e => {
   kilat();
   b.disabled = true;
   try {
-    if (f.id==='fl') { token = await call('login', v.pw); admin = await call('getAdminData', token); render(); }
+    if (f.id==='fl') { const r = await call('login', v.user, v.pw); kunci = r.token; simpanSesi(kunci); await muat(); }
     else if (f.id==='fb') {
       const file = f.elements.file.files[0];
       const fd = new FormData(f);
@@ -386,12 +462,13 @@ document.addEventListener('submit', async e => {
       if (!v.Bulan) note('Pilih minimal satu bulan.');
       else
       if (file.size > 5*1024*1024) note('Ukuran file maksimal 5 MB.');
+      else if (!f.dataset.yakin) tanya(f, b, v);
       else {
         delete v.file; let ganda; v.mime = file.type; busy(1);
         try { v.data = await base64(file); v.paksa = f.dataset.paksa || '';
-          const res = await call('uploadBukti', v);
+          const res = await call('uploadBukti', kunci, v);
           ganda = res.ganda;
-          if (!ganda) { S = await call('getPublicData'); if (token) admin = await call('getAdminData', token); }
+          if (!ganda) { S = await call('getPublicData', kunci); if (token) admin = await call('getAdminData', token); }
         } finally { busy(-1); }
         if (ganda) {
           f.dataset.paksa = 1;
@@ -404,18 +481,22 @@ document.addEventListener('submit', async e => {
     else if (f.id==='fp') {
       const file = f.elements.file.files[0];
       busy(1);
-      try { await call('uploadProker', token, { Judul:v.Judul, nama:file.name, mime:file.type, data:await base64(file) }); S = await call('getPublicData'); } finally { busy(-1); }
-      render(); note('Program kerja diunggah.');
+      try { await call('uploadDok', token, DOK[tab], { Judul:v.Judul, nama:file.name, mime:file.type, data:await base64(file) }); S = await call('getPublicData', kunci); } finally { busy(-1); }
+      render(); note('Dokumen diunggah.');
+    }
+    else if (f.id==='fg') {
+      Object.assign(S, await call('simpanPengaturan', token, v));
+      identitas(S); render(); note('Pengaturan disimpan.');
     }
     else if (f.id==='fh') {
       const c = f.querySelector('canvas');
       if (!c.dataset.isi) note('Tanda tangan masih kosong.');
       else {
         v.RapatID = mode.id; v.TTD = c.toDataURL('image/png');
-        await call('isiHadir', v); mode=null; render(); note('Kehadiran tercatat. Terima kasih!');
+        await call('isiHadir', kunci, v); mode=null; render(); note('Kehadiran tercatat. Terima kasih!');
       }
     }
-    else if (f.id==='fs') { await call('kirimSaran', v); f.reset(); note('Saran terkirim. Terima kasih!'); }
+    else if (f.id==='fs') { await call('kirimSaran', kunci, v); f.reset(); note('Saran terkirim. Terima kasih!'); }
     else {
       const m = tab; if (edit) v.ID = edit.ID;
       S.data[m] = await call('simpan', token, m, v);
@@ -425,8 +506,8 @@ document.addEventListener('submit', async e => {
   b.disabled = false;
 });
 
-call('getPublicData').then(d => { S=d; $('#app').textContent=d.app; render(); })
-  .catch(e => $('#main').textContent = e.message);
+try { kunci = sessionStorage.getItem('sesi') || ''; } catch (e) {}
+if (kunci) muat().catch(keluar); else formMasuk();
 </script>
 </body>
 </html>
