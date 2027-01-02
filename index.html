@@ -148,7 +148,7 @@ const namaBulan = b => BLN[+b.slice(5)-1] + ' ' + b.slice(0,4);
 // Buku kas = transaksi manual + semua pembayaran iuran
 function semua(){
   return S.data.Keuangan.concat(S.data.Bayar.map(p => ({ Tanggal:p.Tanggal, Jenis:'Masuk', Jumlah:p.Jumlah, auto:true,
-    Keterangan:`Iuran ${p.Rumah} (${bulanDari(p).map(namaBulan).join(', ')})${p.Status==='Menunggu'?' *':''}` })));
+    Keterangan:`Iuran ${p.Rumah} (${bulanDari(p).map(namaBulan).join(', ')})${p.Status==='Menunggu'?' *':''}` }))).filter(r => r.Tanggal >= '2027-01-01'); // Buku kas dimulai 2027
 }
 
 function laporan(){
